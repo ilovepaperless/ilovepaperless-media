@@ -1,0 +1,7 @@
+.venv/
+jobs/*
+!jobs/.gitkeep
+__pycache__/
+*.pyc
+server.pid
+server.log

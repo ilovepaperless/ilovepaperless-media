@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Media Downloader — iLovePaperless</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:#17202a}
+.wrap{max-width:920px;margin:auto;padding:28px 18px 60px}.logo{font-weight:900;font-size:28px}.logo span{color:#e5322d}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:34px 0 10px}.sub{font-size:19px;color:#52606d}
+.card{border:2px solid #17202a;border-radius:20px;padding:20px;box-shadow:7px 7px 0 #ffd23f;margin-top:26px;background:#fff}
+input[type=url]{width:100%;font-size:18px;padding:16px;border:2px solid #17202a;border-radius:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row>*{flex:1;min-width:130px}
+select,input[type=number]{width:100%;padding:13px;border:1.5px solid #9aa5b1;border-radius:12px;font-size:16px;background:#fff}
+button{width:100%;padding:16px;border:0;border-radius:14px;background:#e5322d;color:#fff;font-size:19px;font-weight:800;cursor:pointer;margin-top:16px}
+button:disabled{opacity:.5}.note{color:#52606d;font-size:14px;line-height:1.5}.status{font-weight:700;margin-top:14px;word-break:break-word}
+a.dl{display:block;text-align:center;background:#12805c;color:#fff;text-decoration:none;font-weight:800;padding:16px;border-radius:14px;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:28px}
+.feat{border:1.5px solid #d9e2ec;border-radius:16px;padding:18px}.feat b{display:block;margin-bottom:6px}
+label{font-size:13px;font-weight:700;color:#52606d;display:block;margin-bottom:5px}
+</style></head><body><div class="wrap">
+<div class="logo">iLove<span>Paperless</span></div>
+<h1>Save your media.</h1>
+<p class="sub">Video, audio and photos from 1,400+ sites. Paste a link, pick a format, download. No sign-up, no watermark.</p>
+<div class="card">
+<input id="url" type="url" placeholder="Paste video / audio / photo link here…" autocomplete="off">
+<div class="row">
+<div><label>Mode</label><select id="mode"><option value="video">Video</option><option value="audio">Audio</option><option value="mute">Mute video</option><option value="gif">GIF (max 60s)</option><option value="photo">Photos / carousel</option></select></div>
+<div><label>Quality</label><select id="quality"><option value="">Best</option><option>2160</option><option>1440</option><option>1080</option><option>720</option><option>480</option><option>360</option></select></div>
+<div><label>Audio format</label><select id="afmt"><option>mp3</option><option>m4a</option><option>aac</option><option>opus</option><option>ogg</option><option>wav</option></select></div>
+</div>
+<div class="row">
+<div><label>Trim start (seconds, optional)</label><input id="ts" type="number" min="0" step="0.1" placeholder="0"></div>
+<div><label>Trim end (seconds, optional)</label><input id="te" type="number" min="0" step="0.1" placeholder="End"></div>
+</div>
+<p class="note"><label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#334e68"><input id="rights" type="checkbox" style="margin-top:3px"> I have the right to save this media (my own upload, Creative Commons / public domain, or owner permission). No DRM bypass.</label></p>
+<button id="go">Download</button>
+<div id="status" class="status"></div><div id="out"></div>
+<p class="note">Files are deleted from the server within 1 hour. Private, age-restricted, live or DRM-protected media may fail.</p>
+</div>
+<div class="card" id="mp3-compressor">
+<h2 style="margin:0 0 8px">🎵 MP3 Compressor</h2>
+<p class="note">Make MP3 / audio file smaller. Lower bitrate = smaller file. 96 kbps is best balance for voice, 64 kbps for smallest voice file.</p>
+<input id="mp3file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac" style="width:100%;padding:14px;border:2px dashed #9aa5b1;border-radius:14px">
+<div class="row">
+<div><label>Compress to</label><select id="mp3bitrate"><option value="32">32 kbps — smallest, voice</option><option value="64">64 kbps — small, voice</option><option value="96" selected>96 kbps — balanced</option><option value="128">128 kbps — good music</option><option value="192">192 kbps — high quality</option></select></div>
+<div><label>Channels</label><select id="mp3channels"><option value="0">Keep original</option><option value="1">Mono — smaller</option><option value="2">Stereo</option></select></div>
+</div>
+<button id="mp3go">Compress MP3</button>
+<div id="mp3status" class="status"></div><div id="mp3out"></div>
+</div>
+<div class="grid">
+<div class="feat"><b>1,400+ sites</b>Instagram, Facebook, X, Reddit, Vimeo, SoundCloud, Twitch, Pinterest and more.</div>
+<div class="feat"><b>Trim before download</b>Save only the part you need.</div>
+<div class="feat"><b>Audio studio</b>MP3, M4A, AAC, Opus, OGG or WAV with cover art.</div>
+<div class="feat"><b>GIF maker</b>Turn a clip into a GIF up to 60 seconds.</div>
+<div class="feat"><b>Photos &amp; carousels</b>Save gallery images as a ZIP.</div>
+<div class="feat"><b>Original quality</b>Best available resolution, no watermark.</div>
+</div></div>
+<script>
+const API=(window.ILP_API||"").replace(/\/$/,"");
+const $=id=>document.getElementById(id);
+$("go").onclick=async()=>{
+ const url=$("url").value.trim(),st=$("status"),out=$("out");out.innerHTML="";
+ if(!url){st.textContent="Paste a link first.";return}
+ if(!$("rights").checked){st.textContent="Tick the rights box first.";return}
+ $("go").disabled=true;st.textContent="Checking link…";
+ try{
+  let r=await fetch(API+"/api/info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+  let info=await r.json(); if(r.ok&&info.title)st.textContent=info.title+(info.duration?" • "+Math.round(info.duration)+"s":"");
+  st.textContent+="\nStarting download…";
+  const body={url,mode:$("mode").value,quality:$("quality").value||null,audio_format:$("afmt").value,
+    trim_start:$("ts").value===""?null:+$("ts").value,trim_end:$("te").value===""?null:+$("te").value,rights_confirmed:true};
+  r=await fetch(API+"/api/download",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let j=await r.json(); if(!r.ok)throw new Error(j.error||"Failed");
+  while(true){
+    await new Promise(s=>setTimeout(s,2500));
+    r=await fetch(API+"/api/job/"+j.job_id); j=await r.json();
+    st.textContent=j.message||j.status;
+    if(j.status==="done"){out.innerHTML='<a class="dl" href="'+API+j.download+'">⬇ Save '+(j.file||"file")+' ('+(j.size/1048576).toFixed(1)+' MB)</a>';break}
+    if(j.status==="error")throw new Error(j.message);
+  }
+ }catch(e){st.textContent="❌ "+e.message}
+ $("go").disabled=false;
+};
+$("mp3go").onclick=async()=>{
+ const f=$("mp3file").files[0],st=$("mp3status"),out=$("mp3out");out.innerHTML="";
+ if(!f){st.textContent="Choose an MP3 / audio file first.";return}
+ $("mp3go").disabled=true;st.textContent="Compressing "+f.name+" ("+(f.size/1048576).toFixed(2)+" MB)…";
+ try{
+  const q=new URLSearchParams({bitrate:$("mp3bitrate").value,channels:$("mp3channels").value,filename:f.name});
+  const r=await fetch(API+"/api/compress-mp3?"+q,{method:"POST",headers:{"Content-Type":f.type||"audio/mpeg"},body:f});
+  if(!r.ok){let j=await r.json().catch(()=>({}));throw new Error(j.error||"Compress failed")}
+  const blob=await r.blob(),url=URL.createObjectURL(blob);
+  const saved=Math.max(0,100-blob.size/f.size*100).toFixed(1);
+  st.textContent="✅ "+(f.size/1048576).toFixed(2)+" MB → "+(blob.size/1048576).toFixed(2)+" MB ("+saved+"% smaller)";
+  const name=f.name.replace(/\.[^.]+$/,"")+"-compressed-"+$("mp3bitrate").value+"kbps.mp3";
+  out.innerHTML='<a class="dl" href="'+url+'" download="'+name+'">⬇ Save compressed MP3</a>';
+ }catch(e){st.textContent="❌ "+e.message}
+ $("mp3go").disabled=false;
+};
+</script></body></html>
